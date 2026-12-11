@@ -112,6 +112,31 @@ jobs:
         else
           ASSET="${BUILD_VER}-${TARGET_SUFFIX}"
         fi
+        echo "准备下载：$ASSET"
+        gh release download "$TAG" --repo "$REPO" \
+          --pattern "$ASSET" --dir .
+
+        mv "$ASSET" imagebuilder.tar.zst
+        zstd -t imagebuilder.tar.zst
+
+        mkdir -p imagebuilder-extract
+        tar --use-compress-program=unzstd \
+          -xf imagebuilder.tar.zst -C imagebuilder-extract
+
+        mapfile -t DIRS < <(
+          find imagebuilder-extract -mindepth 1 -maxdepth 1 \
+          -type d -name 'istoreos-imagebuilder-*'
+        )
+
+        if [ "${#DIRS[@]}" -ne 1 ]; then
+          echo "错误：解压目录数量不正确"
+          find imagebuilder-extract -maxdepth 2 -print
+          exit 1
+        fi
+
+        mv "${DIRS[0]}" imagebuilder
+        echo "ImageBuilder 下载、校验和解压成功"
+
 
         if [ -z "${ASSET:-}" ]; then
           echo "错误：没有找到匹配的 ImageBuilder 文件"
