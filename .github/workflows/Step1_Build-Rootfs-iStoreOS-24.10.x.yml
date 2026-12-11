@@ -6,9 +6,10 @@ on:
       build_version:
         description: "请选择构建版本"
         required: true
-        default: '20260731'
+        default: '20261127'
         type: choice
         options:
+         - '20261127'
           - '20260731'  
           - '20260703'  
           - '20260605'    
