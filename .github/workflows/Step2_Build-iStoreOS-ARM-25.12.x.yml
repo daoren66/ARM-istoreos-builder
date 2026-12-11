@@ -6,7 +6,7 @@ on:
       openwrt_board:
         description: "请选择设备型号（默认当前常见设备）"
         required: true
-        default: "cm3588-nas"
+        default: "s905l3a-cm311"
         type: choice
         options:
           - a311d
