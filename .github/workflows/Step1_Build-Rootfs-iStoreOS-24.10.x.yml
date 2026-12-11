@@ -1,3 +1,4 @@
+
 name: 💿 Step1_Build-Rootfs-iStoreOS 24.10.x
 
 on:
@@ -9,19 +10,20 @@ on:
         default: '20261127'
         type: choice
         options:
-         - '20261127'
-          - '20260731'  
-          - '20260703'  
-          - '20260605'    
-          - '20260417'         
-          - '20260410'           
-          - '20260403'        
-          - '20260320' 
-          - '20251231'          
-          - '20251226'          
+          - '20261127'
+          - '20260731'
+          - '20260703'
+          - '20260605'
+          - '20260417'
+          - '20260410'
+          - '20260403'
+          - '20260320'
+          - '20251231'
+          - '20251226'
           - '20251205'
           - '20251128'
           - '20251121'
+
       luci_version:
         description: "选择luci版本"
         required: true
@@ -32,23 +34,26 @@ on:
           - '24.10.1'
           - '24.10.2'
           - '24.10.3'
-          - '24.10.4' 
-          - '24.10.5' 
+          - '24.10.4'
+          - '24.10.5'
           - '24.10.6'
-          - '24.10.7'         
-          - '24.10.8'           
+          - '24.10.7'
+          - '24.10.8'
+
       ipaddr:
         description: "请设置软路由的管理地址,格式:192.168.x.1"
         required: true
         default: '192.168.10.1'
+
       gateway:
         description: '请输入默认网关'
         required: true
         default: '192.168.10.1'
+
       include_docker:
         description: "是否集成 Docker 插件"
         required: true
-        default: "no"
+        default: "yes"
         type: choice
         options:
           - 'yes'
@@ -61,182 +66,96 @@ env:
 jobs:
   build:
     runs-on: ubuntu-24.04
-    # 关键：添加写入权限，解决 403 报错
     permissions:
       contents: write
 
     steps:
-    - name: Checkout code
-      uses: actions/checkout@v4
+      - name: Checkout code
+        uses: actions/checkout@v4
 
-    - name: ⚙️ 设置可执行权限
-      run: | 
-        chmod +x arm64/iso_build24.sh
-        chmod +x shell/*.sh
+      - name: ⚙️ 设置可执行权限
+        run: |
+          chmod +x arm64/iso_build24.sh
+          chmod +x shell/*.sh
 
-    - name: ⚙️ 设置IP、网关和版本号
-      run: |
-        CONFIG_PATH="./files/etc/uci-defaults/99-custom.sh"
-        BANNER_PATH="./files/etc/banner"
-        echo "当前网络配置路径: $CONFIG_PATH"   
-        # 1. 替换 IP
-        sed -i "s/__IPADDR__/${{ inputs.ipaddr }}/g" "$CONFIG_PATH"
-        # 2. 替换 系统名称
-        sed -i "s/VERXXXX/${{ env.VERSION }}/g" "$CONFIG_PATH"
-        echo "✅ 配置修改完成，输出预览："
-        cat "$CONFIG_PATH"
-        # 3. 替换 banner 信息（只有文件存在时才执行替换与预览）
-        if [ -f "$BANNER_PATH" ]; then
-          echo "当前banner配置路径: $BANNER_PATH"
-          sed -i "s/VERXXXX/${{ env.VERSION }}/g" "$BANNER_PATH"
-          sed -i "s/WRTVERSIONINFO/iStoreOS/g" "$BANNER_PATH"
-          echo "✅ banner配置修改完成，输出预览："
-          cat "$BANNER_PATH"
-        else
-          echo "⚠️ 未找到 banner 文件，跳过替换。"
-        fi
+      - name: ⚙️ 设置IP、网关和版本号
+        run: |
+          CONFIG_PATH="./files/etc/uci-defaults/99-custom.sh"
+          BANNER_PATH="./files/etc/banner"
+          echo "当前网络配置路径: $CONFIG_PATH"
+          sed -i "s/__IPADDR__/${{ inputs.ipaddr }}/g" "$CONFIG_PATH"
+          sed -i "s/VERXXXX/${{ env.VERSION }}/g" "$CONFIG_PATH"
+          echo "配置修改完成，输出预览："
+          cat "$CONFIG_PATH"
 
-    - name: 🛠️ 安装依赖
-      run: |
-        sudo apt-get update
-        sudo apt-get install -y build-essential libncurses5-dev libncursesw5-dev zstd curl unzip tree qemu-utils genisoimage
-
-    - name: ⏬ 下载 ImageBuilder
-     # 必须在这里添加这个 env 块
-      env:
-        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      run: |
-        BUILD_VER="${{ inputs.build_version }}"
-        REPO="${{ github.repository }}"
-        TAG="iStoreOS-Imagebuilder"
-        TARGET_SUFFIX="istoreos-imagebuilder-armsr-armv8.Linux-x86_64.tar.zst"
-
-        if [ "$BUILD_VER" = "latest" ]; then
-          echo "🔍 正在从你的 GitHub Release 中寻找最新备份..."
-          
-          # 获取资产列表 -> 过滤出 imagebuilder 文件 -> 按名称倒序排序 -> 取第一个
-          LATEST_FILE=$(gh release view "$TAG" --repo "$REPO" --json assets --jq '.assets[].name' | grep "$TARGET_SUFFIX" | sort -r | head -n 1)
-          
-          if [ -z "$LATEST_FILE" ]; then
-            echo "❌ 错误：在 Release 标签 $TAG 下没找到任何备份文件，请检查同步 Workflow 是否成功运行过。"
-            exit 1
-          fi
-          
-          echo "✅ 找到最新的备份文件: $LATEST_FILE"
-          URL="https://github.com/$REPO/releases/download/$TAG/$LATEST_FILE"
-        else
-          echo "固定版本模式：准备下载 $BUILD_VER 备份"
-          URL="https://github.com/$REPO/releases/download/$TAG/${BUILD_VER}-${TARGET_SUFFIX}"
-        fi
-
-        echo "正在下载: $URL"
-        # 使用 -f 确保如果文件不存在时报错停止，而不是下载一个错误页面
-        curl -Lf -o imagebuilder.tar.zst "$URL"
-        
-        # 解压
-        tar --use-compress-program=unzstd -xvf imagebuilder.tar.zst
-        # 这里的解压目录匹配官方默认生成的文件夹名
-        mv istoreos-imagebuilder-* imagebuilder
-       
-    - name: 🔄 复制并设置必备文件
-      run: |
-        # ⚠️ 确保这里复制了 repositories.conf
-        cp arm64/{iso_build24.sh,Makefile} imagebuilder/
-        # 如果你的 repositories.conf 在根目录或 arm64 目录下，请确保路径正确
-        [ -f "repositories.conf" ] && cp repositories.conf imagebuilder/ || cp arm64/repositories.conf imagebuilder/
-        
-        cp shell/{prepare-packages.sh,custom-packages.sh} imagebuilder/
-        find files/packages/ -name "*.ipk" -exec cp {} imagebuilder/packages/ \;
-        
-        mkdir -p imagebuilder/files/etc/{uci-defaults,banner1}
-        cp files/etc/uci-defaults/99-custom.sh imagebuilder/files/etc/uci-defaults/
-        cp files/etc/banner imagebuilder/files/etc/
-        #cp files/etc/banner imagebuilder/files/etc/banner1/
-        cp files/etc/rc.local imagebuilder/files/etc/
-        mkdir -p imagebuilder/files/etc/opkg
-        cp -r files/customfeeds/* imagebuilder/files/etc/opkg/ 2>/dev/null || true
-        # 验证信息
-        ls -l imagebuilder/files/etc/opkg/customfeeds.conf && echo "已拷贝 customfeeds.conf"
-
-        cd imagebuilder
-        sed -i 's/# CONFIG_TARGET_ROOTFS_TARGZ is not set/CONFIG_TARGET_ROOTFS_TARGZ=y/' .config
-        sed -i "s|CONFIG_TARGET_ROOTFS_SQUASHFS=.*|# CONFIG_TARGET_ROOTFS_SQUASHFS is not set|g" .config
-        sed -i "s|CONFIG_TARGET_IMAGES_GZIP=.*|# CONFIG_TARGET_IMAGES_GZIP is not set|g" .config
-
-    - name: ⚙️ 动态获取 Kmod 哈希并更新配置
-      run: |
-        BUILD_VER="${{ env.VERSION }}"
-        # 确保基础路径正确（ARM 架构路径）
-        BASE_URL="https://downloads.openwrt.org/releases/${BUILD_VER}/targets/armsr/armv8/kmods/"
-        
-        echo "正在从 $BASE_URL 获取最新的内核哈希..."
-        KMOD_DIR=$(curl -sL $BASE_URL | grep -oE "[0-9.-]+-[a-f0-9]{32}" | head -n 1)
-        
-        if [ -n "$KMOD_DIR" ]; then
-          FULL_KMOD_URL="${BASE_URL}${KMOD_DIR}"
-          echo "✅ 成功匹配 kmods 路径: $FULL_KMOD_URL"
-          
-          # 1. 检查文件是否存在
-          TARGET_CONF="imagebuilder/repositories.conf"
-          if [ ! -f "$TARGET_CONF" ]; then
-            echo "❌ 错误: $TARGET_CONF 不存在，请检查 '复制必备文件' 步骤"
-            exit 1
+          if [ -f "$BANNER_PATH" ]; then
+            echo "当前banner配置路径: $BANNER_PATH"
+            sed -i "s/VERXXXX/${{ env.VERSION }}/g" "$BANNER_PATH"
+            sed -i "s/WRTVERSIONINFO/iStoreOS/g" "$BANNER_PATH"
+            echo "banner配置修改完成，输出预览："
+            cat "$BANNER_PATH"
+          else
+            echo "未找到 banner 文件，跳过替换。"
           fi
 
-          # 2. 替换版本号 (支持占位符 VERSION_PLACEHOLDER 或硬编码的 24.10.4)
-          sed -i "s|VERSION_PLACEHOLDER|${BUILD_VER}|g" "$TARGET_CONF"
-          sed -i "s|24.10.4|${BUILD_VER}|g" "$TARGET_CONF"
-          
-          # 3. 替换 Kmod 整行 (最稳妥：直接匹配包含 openwrt_kmods 的行并重写)
-          sed -i "s|^src/gz openwrt_kmods.*|src/gz openwrt_kmods $FULL_KMOD_URL|g" "$TARGET_CONF"
-          
-          echo "--- 更新后的配置文件内容 (预览) ---"
-          cat "$TARGET_CONF"
-        else
-          echo "❌ 无法获取 Kmod 哈希，请检查官方源是否存在该版本: $BASE_URL"
-          exit 1
-        fi
-        if [ -f "imagebuilder/Makefile" ]; then
-          echo "🛠️ 正在给 ImageBuilder 的 wget 加上重试机制..."
-          sed -i 's/wget /wget --tries=5 --timeout=20 --waitretry=3 /g' imagebuilder/Makefile
-        fi
-        echo "=== repositories 内容 ==="
-        cat imagebuilder/repositories.conf
+      - name: 🛠️ 安装依赖
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential libncurses5-dev libncursesw5-dev zstd curl unzip tree qemu-utils genisoimage
 
-    - name: 🧱 构建iStoreOS-rootfs
-      working-directory: ./imagebuilder
-      run: bash ./iso_build24.sh
+      - name: ⏬ 下载 ImageBuilder
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          BUILD_VER="${{ inputs.build_version }}"
+          REPO="${{ github.repository }}"
+          TAG="iStoreOS-Imagebuilder"
+          TARGET_SUFFIX="istoreos-imagebuilder-armsr-armv8.Linux-x86_64.tar.zst"
 
-    - name: 📝 重命名 rootfs 文件
-      run: |
-        cd imagebuilder/bin/targets/armsr/armv8
-        for f in *generic-rootfs.tar.gz; do
-          if [ -f "$f" ]; then
-            newname="${f/-rootfs.tar.gz/-rootfs-Docker-${{ env.DOCKER }}.tar.gz}"
-            mv "$f" "$newname"
-            echo "已重命名: $f → $newname"
+          if [ "$BUILD_VER" = "latest" ]; then
+            echo "正在从 GitHub Release 中寻找最新备份..."
+
+            LATEST_FILE=$(gh release view "$TAG" --repo "$REPO" --json assets --jq '.assets[].name' | grep "$TARGET_SUFFIX" | sort -r | head -n 1)
+
+            if [ -z "$LATEST_FILE" ]; then
+              echo "错误：没有找到 ImageBuilder 备份文件。"
+              exit 1
+            fi
+
+            echo "找到备份文件: $LATEST_FILE"
+            URL="https://github.com/$REPO/releases/download/$TAG/$LATEST_FILE"
+          else
+            echo "固定版本模式：准备下载 $BUILD_VER 备份"
+            URL="https://github.com/$REPO/releases/download/$TAG/${BUILD_VER}-${TARGET_SUFFIX}"
           fi
-        done
-        ls -lh
 
-    - name: 🚀 上传到 Release
-      uses: softprops/action-gh-release@v2.2.1
-      with:
-        tag_name: iStoreOS-ARM-${{ env.VERSION }}-RELEASE
-        body: |
-          📡 ------------------------------路由器后台信息------------------------------
-         
-          📌 版本： iStoreOS-ARM-${{ env.VERSION }}
-          🧠 内核： Please Login to iStoreOS → System → Amlogic Service → Replace the Kernel
-         
-          🧩 集成： 包含了基础系统组件、驱动、网络工具、容器支持、LuCI界面及插件等
-         
-          👤 用户名： root
-         
-          🔒 密码： 无
-         
-          🌐 初始IP： ${{ inputs.ipaddr }}
-         
-        files: imagebuilder/bin/targets/armsr/armv8/*generic-rootfs-Docker-*.tar.gz
-      env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          echo "正在下载: $URL"
+          curl -Lf --retry 3 --retry-delay 5 -o imagebuilder.tar.zst "$URL"
+
+          tar --use-compress-program=unzstd -xvf imagebuilder.tar.zst
+          mv istoreos-imagebuilder-* imagebuilder
+
+      - name: 🔄 复制并设置必备文件
+        run: |
+          cp arm64/{iso_build24.sh,Makefile} imagebuilder/
+          [ -f "repositories.conf" ] && cp repositories.conf imagebuilder/ || cp arm64/repositories.conf imagebuilder/
+
+          cp shell/{prepare-packages.sh,custom-packages.sh} imagebuilder/
+          find files/packages/ -name "*.ipk" -exec cp {} imagebuilder/packages/ \;
+
+          mkdir -p imagebuilder/files/etc/{uci-defaults,banner1}
+          cp files/etc/uci-defaults/99-custom.sh imagebuilder/files/etc/uci-defaults/
+          cp files/etc/banner imagebuilder/files/etc/
+          cp files/etc/rc.local imagebuilder/files/etc/
+          mkdir -p imagebuilder/files/etc/opkg
+          cp -r files/customfeeds/* imagebuilder/files/etc/opkg/ 2>/dev/null || true
+
+          ls -l imagebuilder/files/etc/opkg/customfeeds.conf && echo "已拷贝 customfeeds.conf"
+
+          cd imagebuilder
+          sed -i 's/# CONFIG_TARGET_ROOTFS_TARGZ is not set/CONFIG_TARGET_ROOTFS_TARGZ=y/' .config
+          sed -i "s|CONFIG_TARGET_ROOTFS_SQUASHFS=.*|# CONFIG_TARGET_ROOTFS_SQUASHFS is not set|g" .config
+          sed -i "s|CONFIG_TARGET_IMAGES_GZIP=.*|# CONFIG_TARGET_IMAGES_GZIP is not set|g" .config
+
+      - name: ⚙️ 动态获取 Kmod 哈希并更新配置
+        r
