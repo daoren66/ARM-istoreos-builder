@@ -86,15 +86,74 @@ jobs:
         sudo apt-get update
         sudo apt-get install -y build-essential libncurses5-dev libncursesw5-dev zstd curl unzip tree qemu-utils genisoimage
 
-    - name: ⏬ 下载 ImageBuilder
-     # 必须在这里添加这个 env 块
+    
+    - name: ⏬ 下载 ImageBuilder（修复版）
       env:
         GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      shell: bash
       run: |
+        set -Eeuo pipefail
+
         BUILD_VER="${{ inputs.build_version }}"
         REPO="${{ github.repository }}"
         TAG="iStoreOS-Imagebuilder"
         TARGET_SUFFIX="istoreos-imagebuilder-armsr-armv8.Linux-x86_64.tar.zst"
+
+        echo "检查 GitHub Release：$TAG"
+
+        gh release view "$TAG" --repo "$REPO" --json assets \
+          > release-assets.json
+
+        if [ "$BUILD_VER" = "latest" ]; then
+          ASSET=$(jq -r --arg suffix "$TARGET_SUFFIX" '
+            [.assets[].name | select(endswith($suffix))]
+            | sort | last // empty
+          ' release-assets.json)
+        else
+          ASSET="${BUILD_VER}-${TARGET_SUFFIX}"
+        fi
+
+        if [ -z "${ASSET:-}" ]; then
+          echo "错误：没有找到匹配的 ImageBuilder 文件"
+          jq -r '.assets[].name' release-assets.json
+          exit 1
+        fi
+
+        if ! jq -e --arg name "$ASSET" \
+          '.assets[] | select(.name == $name)' \
+          release-assets.json >/dev/null; then
+          echo "错误：指定版本文件不存在：$ASSET"
+          echo "当前 Release 实际文件列表："
+          jq -r '.assets[].name' release-assets.json
+          exit 1
+        fi
+
+        echo "准备下载：$ASSET"
+        gh release download "$TAG" --repo "$REPO" \
+          --pattern "$ASSET" --dir .
+
+        mv "$ASSET" imagebuilder.tar.zst
+
+        zstd -t imagebuilder.tar.zst
+
+        mkdir -p imagebuilder-extract
+        tar --use-compress-program=unzstd \
+          -xf imagebuilder.tar.zst -C imagebuilder-extract
+
+        mapfile -t DIRS < <(
+          find imagebuilder-extract -mindepth 1 -maxdepth 1 -type d \
+          -name 'istoreos-imagebuilder-*'
+        )
+
+        if [ "${#DIRS[@]}" -ne 1 ]; then
+          echo "错误：解压目录数量不正确"
+          find imagebuilder-extract -maxdepth 2 -print
+          exit 1
+        fi
+
+        mv "${DIRS[0]}" imagebuilder
+        echo "ImageBuilder 下载、校验和解压成功"
+
 
         if [ "$BUILD_VER" = "latest" ]; then
           echo "🔍 正在从你的 GitHub Release 中寻找最新备份..."
