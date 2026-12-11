@@ -1,4 +1,4 @@
-name: 📦 Step2_Build-iStoreOS-ARM-25.12.x
+2name: 📦 Step2_Build-iStoreOS-ARM-25.12.x
 on:
   repository_dispatch:
   workflow_dispatch:
@@ -368,6 +368,7 @@ jobs:
         run: |
           echo "date=$(date +'%Y%m%d')" >> $GITHUB_OUTPUT
 
+       
       - name: 🚀 上传到 Release
         uses: softprops/action-gh-release@v2.2.1
         with:
@@ -375,4 +376,6 @@ jobs:
           files: |
             ${{ env.PACKAGED_OUTPUTPATH }}/*.img.gz
         env:
-          GITHUB_TOKE
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+5
+
