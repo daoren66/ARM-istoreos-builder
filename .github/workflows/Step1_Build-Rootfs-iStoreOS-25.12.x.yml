@@ -1,20 +1,283 @@
-name: 📦 Step1_Build-Rootfs-iStoreOS 25.12.x
+name: 📦 Step2_Build-iStoreOS-ARM-25.12.x
 
 on:
+repository_dispatch:
 workflow_dispatch:
 inputs:
-build_version:
-description: "请选择构建版本 (latest 为官网最新)"
+openwrt_board:
+description: "请选择设备型号"
 required: true
-default: 'latest'
+default: "s905l3a-cm311"
 type: choice
 options:
-- 'latest'
-- '20260911'
-- '20260924'
-- '20261023'
-- '20261030'
-- '20261106'
+- a311d
+- a311d-oes
+- alark35-3500
+- anas3035
+- ai3399-c
+- aio-3399b
+- aio-3399c
+- aio-3399c-ai
+- bdkj-bd-one
+- bdy-g18-pro
+- bdy-g98
+- beikeyun
+- boca-tcn100
+- boca-tcn200
+- bt-100m
+- bt-1000m
+- cd1000
+- chainedbox
+- cm3588-nas
+- crrc
+- cx3566-z
+- dc-a588
+- dg3399
+- dg-nas-lite
+- dg-tn3568
+- dlfr100
+- e20c
+- e25
+- eaidk-610
+- easepi-a2
+- easepi-r2
+- elfboard-elf2
+- emb3531
+- fine3399
+- firefly-itx-3588j
+- firefly-jd4
+- firefly-rk3399
+- fmx1-pro
+- fmx1-pro-b
+- gea-6319
+- gzpeite-p01
+- h28k
+- h339pc
+- h618-ai-douhe
+- h618-devboard
+- h66k
+- h68k
+- h69k
+- h88k
+- h88k-v3
+- h96-max-m2
+- h96-tvbox
+- hd9901
+- hk1-rbox-k8s
+- houzzkit-f1
+- hs530r
+- ht2
+- hugsun-x99
+- indiedroid-nova
+- ipc-r
+- jp-tvbox
+- kickpi-k11c-v12
+- king3399
+- kylin3399
+- lckfb-tspi
+- lckfb-tspi-3m
+- lckfb-tspi-4m
+- leez
+- lubancat-1
+- lubancat-2
+- lubancat-3
+- lubancat-4
+- lubancat-5
+- lx-r3s
+- lyt-t68m
+- lz-d3568
+- lz-d3588
+- lz-k3568
+- lzk4
+- md1000
+- mrkaio-m68s
+- mytv-net1
+- nanopc-t4
+- nanopc-t6
+- nanopi-m5
+- nanopi-r5c
+- nanopi-r5s
+- nanopi-som
+- nsy-g16-plus
+- nsy-g68-plus
+- orangepi-3b
+- orangepi-5-plus
+- orangepi-5-pro
+- orangepi-5-ultra
+- orangepi-5b
+- orangepi-zero3
+- painet-p3
+- painet-p5
+- panther-x2
+- photonicat
+- quarkpi-ca2
+- r66s
+- r68s
+- recomputer-rk3576-devkit
+- renegade-rk3328
+- rk3318-box
+- roceos-k40pro
+- rock-5-itx
+- rock-3a
+- rock-3b
+- rock-3c
+- rock5b
+- rock5c
+- ruisen-box
+- s905
+- s905-beelink-mini
+- s905-mxqpro-plus
+- s905d
+- s905d-ki-pro
+- s905d-sml5442tw
+- s905d3-khadas-vim3l
+- s905l
+- s905l-aurora-1s
+- s905l-b860av21u
+- s905l-mg101
+- s905l2
+- s905l2-e900v21e
+- s905l2-wojia
+- s905l3
+- s905l3-cm211
+- s905l3-unt400g1
+- s905l3-unt402a
+- s905l3a
+- s905l3a-cm311
+- s905l3a-m401a
+- s905l3b
+- s905l3b-e900v21d
+- s905l3b-e900v22d
+- s905l3b-e900v22e
+- s905l3b-ip103h
+- s905l3b-m302a
+- s905l3b-rg020et-ca
+- s905l3b-unt403a
+- s905lb-ipbs9505
+- s905lb-q96-mini
+- s905lb-r3300l
+- s905mb
+- s905w
+- s905w-w95
+- s905w-x96-mini
+- s905w-x96w
+- s905w2-x98mini
+- s905x
+- s905x-b860h
+- s905x-nexbox-a95x
+- s905x-t95
+- s905x-tbee
+- s905x-tx9
+- s905x2
+- s905x2-b860h-v5
+- s905x2-km3
+- s905x2-x96max-2g
+- s905x2-hg680fj
+- s905x2-w103d
+- s905x3
+- s905x3-2101
+- s905x3-a100
+- s905x3-a95xf3
+- s905x3-a95xf3-gb
+- s905x3-b
+- s905x3-h96max
+- s905x3-hk1
+- s905x3-ip1001m
+- s905x3-q1
+- s905x3-q2
+- s905x3-tox1
+- s905x3-tx3
+- s905x3-tx3-bz
+- s905x3-ugoosx3
+- s905x3-whale
+- s905x3-x88-pro-x3
+- s905x3-yzd-s18
+- s905x3-x96air
+- s905x3-x96air-gb
+- s905x3-x96max
+- s912
+- s912-h96pro-plus
+- s912-m8s-pro
+- s912-nexbox-a1
+- s912-nexbox-a2
+- s912-onecloudpro
+- s912-phicomm-t1
+- s912-t95z-plus
+- s912-tx8-max
+- s912-tx9-pro-2g
+- s912-tx9-pro-3g
+- s912-x92
+- s912-zyxq-fake
+- s922x
+- s922x-ct2000
+- s922x-gtking
+- s922x-gtkingpro-h
+- s922x-odroid-n2
+- s922x-oes-plus
+- s922x-reva
+- s922x-ugoos-am6
+- seewo-sv21
+- seewo-sv50
+- smart-am40
+- smart-am60
+- station-m1
+- station-m2
+- station-p2
+- sv-33a6x
+- sv-33a6x-vpu
+- swan1-w28
+- sw799
+- sz3390
+- taram
+- tanix-tx6
+- tb-ls3399
+- tn3399
+- torder-r10d
+- tpm312
+- tps781
+- tqc-a01
+- tvi3315a
+- vontar-h618
+- vplus
+- w152d
+- wocyber-a3
+- wxy-oect
+- wxy-oect-mod
+- x88pro13
+- x88pro20
+- x96-max-plus-ultra
+- x98h
+- x98h-100mb
+- xiaobao
+- xingyicloud
+- ydzy-box
+- youyeetoo-r1-v3
+- youyeetoo-yy3568
+- youyeetoo-yy3588
+- yskj
+- z93a
+- zcube1-max
+- zk-r39a
+- ztl-a568
+- zysj
+
+  openwrt_kernel:
+    description: "请选择内核版本"
+    required: true
+    default: "6.18.y"
+    type: choice
+    options:
+      - 5.10.y
+      - 5.15.y
+      - 6.1.y
+      - 6.6.y
+      - 6.12.y
+      - 6.18.y
+      - 5.10.y_5.15.y
+      - 6.1.y_6.6.y
+      - 6.12.y_6.18.y
+      - 6.1.y_6.12.y
+      - 6.1.y_6.18.y
 
   luci_version:
     description: "选择luci版本"
@@ -24,15 +287,19 @@ options:
     options:
       - '25.12.5'
 
-  ipaddr:
-    description: "请设置软路由的管理地址,格式:192.168.x.1"
-    required: true
-    default: '192.168.10.1'
+  auto_kernel:
+    description: "自动使用最新内核-未匹配则自动"
+    required: false
+    default: true
+    type: boolean
 
-  gateway:
-    description: '请输入默认网关'
+  openwrt_rootfs:
+    description: "请选择Rootfs通用底包"
     required: true
-    default: '192.168.10.1'
+    default: "RELEASE"
+    type: choice
+    options:
+      - RELEASE
 
   include_docker:
     description: "是否集成 Docker 插件"
@@ -56,192 +323,24 @@ permissions:
 
 steps:
 
-# ==========================================
-# 1. 下载源码
-# ==========================================
-- name: Checkout code
-  uses: actions/checkout@v4
+  # =====================================
+  # 1. 获取仓库
+  # =====================================
+  - name: Checkout code
+    uses: actions/checkout@v4
 
-# ==========================================
-# 2. 设置脚本权限
-# ==========================================
-- name: ⚙️ 设置可执行权限
-  shell: bash
-  run: |
-    set -Eeuo pipefail
-    chmod +x arm64/iso_build25.sh
-    chmod +x shell/*.sh
+  # =====================================
+  # 2. 下载 Step1 生成的 Rootfs
+  # =====================================
+  - name: ⏬ 下载预构建 rootfs
+    shell: bash
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    run: |
+      set -Eeuo pipefail
 
-# ==========================================
-# 3. 设置 IP、网关和版本
-# ==========================================
-- name: ⚙️ 设置IP、网关和版本号
-  shell: bash
-  env:
-    IPADDR: ${{ inputs.ipaddr }}
-    GATEWAY: ${{ inputs.gateway }}
-  run: |
-    set -Eeuo pipefail
+      echo "📦 正在下载预构建 rootfs"
 
-    CONFIG_PATH="./files/etc/uci-defaults/99-custom.sh"
-    BANNER_PATH="./files/etc/banner"
+      mkdir -p bin/targets/armsr/armv8
 
-    if [ ! -f "$CONFIG_PATH" ]; then
-      echo "❌ 找不到自定义网络配置文件"
-      exit 1
-    fi
-
-    # 检查 IPv4 格式
-    validate_ipv4() {
-      local ip="$1"
-      if [[ ! "$ip" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]]; then
-        return 1
-      fi
-
-      IFS='.' read -r a b c d <<< "$ip"
-
-      for octet in "$a" "$b" "$c" "$d"; do
-        if (( 10#$octet > 255 )); then
-          return 1
-        fi
-      done
-    }
-
-    validate_ipv4 "$IPADDR" || {
-      echo "❌ IP 地址格式错误：$IPADDR"
-      exit 1
-    }
-
-    validate_ipv4 "$GATEWAY" || {
-      echo "❌ 网关格式错误：$GATEWAY"
-      exit 1
-    }
-
-    echo "管理 IP：$IPADDR"
-    echo "默认网关：$GATEWAY"
-    echo "系统版本：$VERSION"
-
-    # 替换管理 IP
-    sed -i "s|__IPADDR__|${IPADDR}|g" "$CONFIG_PATH"
-
-    # 替换默认网关（配置文件中存在占位符时生效）
-    sed -i "s|__GATEWAY__|${GATEWAY}|g" "$CONFIG_PATH"
-
-    # 替换版本号
-    sed -i "s|VERXXXX|${VERSION}|g" "$CONFIG_PATH"
-
-    echo "========== 网络配置预览 =========="
-    cat "$CONFIG_PATH"
-
-    # 修改系统 banner
-    if [ -f "$BANNER_PATH" ]; then
-      sed -i "s|VERXXXX|${VERSION}|g" "$BANNER_PATH"
-      sed -i "s|WRTVERSIONINFO|iStoreOS|g" "$BANNER_PATH"
-
-      echo "========== Banner 预览 =========="
-      cat "$BANNER_PATH"
-    else
-      echo "⚠️ 未找到 banner，跳过"
-    fi
-
-# ==========================================
-# 4. 安装依赖
-# ==========================================
-- name: 🛠️ 安装依赖
-  run: |
-    set -Eeuo pipefail
-
-    sudo apt-get update
-
-    sudo apt-get install -y \
-      build-essential \
-      libncurses5-dev \
-      libncursesw5-dev \
-      libncurses-dev \
-      zstd \
-      curl \
-      unzip \
-      tree \
-      qemu-utils \
-      genisoimage \
-      gh \
-      jq
-
-# ==========================================
-# 5. 下载 ImageBuilder
-# ==========================================
-- name: ⏬ 下载 ImageBuilder（修复版）
-  shell: bash
-  env:
-    GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-    BUILD_VER: ${{ inputs.build_version }}
-    REPO: ${{ github.repository }}
-  run: |
-    set -Eeuo pipefail
-
-    TAG="iStoreOS-Imagebuilder"
-    TARGET_SUFFIX="istoreos-imagebuilder-armsr-armv8.Linux-x86_64.tar.zst"
-
-    echo "======================================"
-    echo "检查 GitHub Release"
-    echo "仓库：$REPO"
-    echo "标签：$TAG"
-    echo "构建版本：$BUILD_VER"
-    echo "======================================"
-
-    # 获取 Release 文件列表
-    gh release view "$TAG" \
-      --repo "$REPO" \
-      --json assets > release-assets.json
-
-    # 根据选择获取文件名
-    if [ "$BUILD_VER" = "latest" ]; then
-
-      echo "🔍 正在查找最新 ImageBuilder..."
-
-      ASSET=$(jq -r --arg suffix "$TARGET_SUFFIX" '
-        [.assets[].name | select(endswith($suffix))]
-        | sort
-        | last // empty
-      ' release-assets.json)
-
-    else
-
-      ASSET="${BUILD_VER}-${TARGET_SUFFIX}"
-
-    fi
-
-    # 先检查文件是否存在
-    if [ -z "$ASSET" ]; then
-      echo "❌ 没有找到 ImageBuilder 文件"
-      jq -r '.assets[].name' release-assets.json
-      exit 1
-    fi
-
-    if ! jq -e --arg name "$ASSET" \
-      '.assets[] | select(.name == $name)' \
-      release-assets.json >/dev/null; then
-
-      echo "❌ 指定版本文件不存在：$ASSET"
-      echo "当前 Release 文件列表："
-      jq -r '.assets[].name' release-assets.json
-      exit 1
-    fi
-
-    echo "✅ 找到文件：$ASSET"
-
-    # 下载一次，不重复下载
-    gh release download "$TAG" \
-      --repo "$REPO" \
-      --pattern "$ASSET" \
-      --dir .
-
-    mv "$ASSET" imagebuilder.tar.zst
-
-    # 检查压缩包
-    zstd -t imagebuilder.tar.zst
-
-    # 解压
-    mkdir -p imagebuilder-extract
-
-    tar --
+      TAG="iStoreOS-ARM-${VERSION}-${{ inputs.
