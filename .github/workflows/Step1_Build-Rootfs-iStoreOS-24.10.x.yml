@@ -159,9 +159,10 @@ jobs:
           sed -i "s|CONFIG_TARGET_ROOTFS_SQUASHFS=.*|# CONFIG_TARGET_ROOTFS_SQUASHFS is not set|g" .config
           sed -i "s|CONFIG_TARGET_IMAGES_GZIP=.*|# CONFIG_TARGET_IMAGES_GZIP is not set|g" .config
 
-      - name: ⚙️ 动态获取 Kmod 哈希并更新配置
+      - name: ⚙️
 
         
+        run: |      - name: ⚙️ 动态获取 Kmod 哈希并更新配置
         run: |
           BUILD_VER="${{ env.VERSION }}"
           BASE_URL="https://downloads.openwrt.org/releases/${BUILD_VER}/targets/armsr/armv8/kmods/"
