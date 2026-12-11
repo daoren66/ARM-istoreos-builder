@@ -160,4 +160,72 @@ jobs:
           sed -i "s|CONFIG_TARGET_IMAGES_GZIP=.*|# CONFIG_TARGET_IMAGES_GZIP is not set|g" .config
 
       - name: ⚙️ 动态获取 Kmod 哈希并更新配置
-        r
+
+        
+        run: |
+          BUILD_VER="${{ env.VERSION }}"
+          BASE_URL="https://downloads.openwrt.org/releases/${BUILD_VER}/targets/armsr/armv8/kmods/"
+
+          echo "正在从 $BASE_URL 获取最新的内核哈希..."
+          KMOD_DIR=$(curl -sL "$BASE_URL" | grep -oE "[0-9.-]+-[a-f0-9]{32}" | head -n 1)
+
+          if [ -n "$KMOD_DIR" ]; then
+            FULL_KMOD_URL="${BASE_URL}${KMOD_DIR}"
+            echo "成功匹配 kmods 路径: $FULL_KMOD_URL"
+
+            TARGET_CONF="imagebuilder/repositories.conf"
+            if [ ! -f "$TARGET_CONF" ]; then
+              echo "错误: $TARGET_CONF 不存在"
+              exit 1
+            fi
+
+            sed -i "s|VERSION_PLACEHOLDER|${BUILD_VER}|g" "$TARGET_CONF"
+            sed -i "s|24.10.4|${BUILD_VER}|g" "$TARGET_CONF"
+            sed -i "s|^src/gz openwrt_kmods.*|src/gz openwrt_kmods $FULL_KMOD_URL|g" "$TARGET_CONF"
+
+            echo "--- 更新后的配置文件 ---"
+            cat "$TARGET_CONF"
+          else
+            echo "无法获取 Kmod 哈希，请检查官方源"
+            exit 1
+          fi
+
+          if [ -f "imagebuilder/Makefile" ]; then
+            echo "正在给 ImageBuilder 的 wget 加上重试机制..."
+            sed -i 's/wget /wget --tries=5 --timeout=20 --waitretry=3 /g' imagebuilder/Makefile
+          fi
+
+          echo "=== repositories 内容 ==="
+          cat imagebuilder/repositories.conf
+
+      - name: 🧱 构建 iStoreOS-rootfs
+        working-directory: ./imagebuilder
+        run: bash ./iso_build24.sh
+
+      - name: 📝 重命名 rootfs 文件
+        run: |
+          cd imagebuilder/bin/targets/armsr/armv8
+          for f in *generic-rootfs.tar.gz; do
+            if [ -f "$f" ]; then
+              newname="${f/-rootfs.tar.gz/-rootfs-Docker-${{ env.DOCKER }}.tar.gz}"
+              mv "$f" "$newname"
+              echo "已重命名: $f -> $newname"
+            fi
+          done
+          ls -lh
+
+      - name: 🚀 上传到 Release
+        uses: softprops/action-gh-release@v2.2.1
+        with:
+          tag_name: iStoreOS-ARM-${{ env.VERSION }}-RELEASE
+          body: |
+            iStoreOS ARM Rootfs
+
+            版本：iStoreOS-ARM-${{ env.VERSION }}
+            用户名：root
+            密码：无
+            初始IP：${{ inputs.ipaddr }}
+          files: imagebuilder/bin/targets/armsr/armv8/*generic-rootfs-Docker-*.tar.gz
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
