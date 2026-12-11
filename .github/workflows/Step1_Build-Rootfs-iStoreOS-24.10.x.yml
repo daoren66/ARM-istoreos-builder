@@ -1,45 +1,12 @@
-
 name: 💿 Step1_Build-Rootfs-iStoreOS 24.10.x
 
 on:
   workflow_dispatch:
     inputs:
-      build_version:
-        description: "请选择 ImageBuilder 构建版本"
-        required: true
-        default: '20261127'
-        type: choice
-        options:
-          - 'latest'
-          - '20261127'
-          - '20260731'
-          - '20260703'
-          - '20260605'
-          - '20260417'
-          - '20260410'
-          - '20260403'
-          - '20260320'
-          - '20251231'
-          - '20251226'
-          - '20251205'
-          - '20251128'
-          - '20251121'
-
       luci_version:
-        description: "选择 iStoreOS 24.10.x 版本"
+        description: "当前官方 ARM64 ImageBuilder 对应 iStoreOS 24.10.8"
         required: true
         default: "24.10.8"
-        type: choice
-        options:
-          - '24.10.0'
-          - '24.10.1'
-          - '24.10.2'
-          - '24.10.3'
-          - '24.10.4'
-          - '24.10.5'
-          - '24.10.6'
-          - '24.10.7'
-          - '24.10.8'
 
       ipaddr:
         description: "设置软路由管理地址，格式：192.168.x.1"
@@ -58,11 +25,11 @@ on:
 env:
   VERSION: ${{ inputs.luci_version }}
   DOCKER: ${{ inputs.include_docker }}
+  INCLUDE_DOCKER: ${{ inputs.include_docker }}
 
 jobs:
   build:
     runs-on: ubuntu-24.04
-
     permissions:
       contents: write
 
@@ -73,14 +40,21 @@ jobs:
       - name: ⚙️ 设置可执行权限
         shell: bash
         run: |
-          set -e
+          set -euo pipefail
           chmod +x arm64/iso_build24.sh
           chmod +x shell/*.sh
 
       - name: ⚙️ 设置 IP 和版本号
         shell: bash
+        env:
+          INPUT_IPADDR: ${{ inputs.ipaddr }}
         run: |
-          set -e
+          set -euo pipefail
+
+          if [[ ! "$INPUT_IPADDR" =~ ^192\.168\.[0-9]{1,3}\.1$ ]]; then
+            echo "错误：管理地址格式必须为 192.168.x.1"
+            exit 1
+          fi
 
           CONFIG_PATH="./files/etc/uci-defaults/99-custom.sh"
           BANNER_PATH="./files/etc/banner"
@@ -90,12 +64,12 @@ jobs:
             exit 1
           fi
 
-          sed -i "s/__IPADDR__/${{ inputs.ipaddr }}/g" "$CONFIG_PATH"
-          sed -i "s/VERXXXX/${{ env.VERSION }}/g" "$CONFIG_PATH"
+          sed -i "s|__IPADDR__|${INPUT_IPADDR}|g" "$CONFIG_PATH"
+          sed -i "s|VERXXXX|${VERSION}|g" "$CONFIG_PATH"
 
           if [ -f "$BANNER_PATH" ]; then
-            sed -i "s/VERXXXX/${{ env.VERSION }}/g" "$BANNER_PATH"
-            sed -i "s/WRTVERSIONINFO/iStoreOS/g" "$BANNER_PATH"
+            sed -i "s|VERXXXX|${VERSION}|g" "$BANNER_PATH"
+            sed -i "s|WRTVERSIONINFO|iStoreOS|g" "$BANNER_PATH"
           fi
 
           echo "网络配置："
@@ -104,7 +78,7 @@ jobs:
       - name: 🛠️ 安装依赖
         shell: bash
         run: |
-          set -e
+          set -euo pipefail
           sudo apt-get update
           sudo apt-get install -y \
             build-essential \
@@ -112,104 +86,56 @@ jobs:
             libncursesw5-dev \
             zstd \
             curl \
+            git \
             unzip \
             tree \
             qemu-utils \
             genisoimage
 
-      - name: ⏬ 下载 ImageBuilder
+      - name: ⏬ 下载 iStoreOS 24.10 专用 ImageBuilder
         shell: bash
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
 
-          BUILD_VER="${{ inputs.build_version }}"
-          TAG="iStoreOS-Imagebuilder"
-          TARGET_SUFFIX="istoreos-imagebuilder-armsr-armv8.Linux-x86_64.tar.zst"
-
-          OWN_REPO="${GITHUB_REPOSITORY}"
-          UPSTREAM_REPO="Arthur97172/ARM-istoreos-builder"
-
-          ASSET_NAME=""
-          SOURCE_REPO=""
-
-          for CANDIDATE in "$OWN_REPO" "$UPSTREAM_REPO"; do
-
-            echo "检查仓库：$CANDIDATE"
-
-            ASSETS=$(gh release view "$TAG" \
-              --repo "$CANDIDATE" \
-              --json assets \
-              --jq '.assets[].name' 2>/dev/null || true)
-
-            if [ -z "$ASSETS" ]; then
-              echo "没有找到可用资源，继续检查下一个仓库。"
-              continue
-            fi
-
-            if [ "$BUILD_VER" = "latest" ]; then
-
-              FOUND=$(printf '%s\n' "$ASSETS" |
-                grep -F "$TARGET_SUFFIX" |
-                sort -r |
-                head -n 1 || true)
-
-            else
-
-              EXPECTED="${BUILD_VER}-${TARGET_SUFFIX}"
-
-              FOUND=$(printf '%s\n' "$ASSETS" |
-                grep -Fx "$EXPECTED" || true)
-
-            fi
-
-            if [ -n "$FOUND" ]; then
-              ASSET_NAME="$FOUND"
-              SOURCE_REPO="$CANDIDATE"
-              break
-            fi
-
-          done
-
-          if [ -z "$ASSET_NAME" ]; then
-            echo "错误：没有找到对应版本的 ImageBuilder。"
-            echo "请选择已经存在的构建版本。"
-            exit 1
-          fi
-
-          echo "找到文件：$ASSET_NAME"
-          echo "下载来源：$SOURCE_REPO"
+          URL="https://fw.koolcenter.com/iStoreOS/ib/24.10/armsr/istoreos-imagebuilder-armsr-armv8.Linux-x86_64.tar.zst"
 
           mkdir -p imagebuilder-download
 
-          gh release download "$TAG" \
-            --repo "$SOURCE_REPO" \
-            --pattern "$ASSET_NAME" \
-            --dir imagebuilder-download
+          echo "下载官方 iStoreOS 24.10 ARM64 ImageBuilder..."
+          curl -fL --retry 5 --retry-delay 3 --connect-timeout 30 \
+            "$URL" \
+            -o imagebuilder-download/imagebuilder.tar.zst
 
-          mv "imagebuilder-download/$ASSET_NAME" imagebuilder.tar.zst
+          test -s imagebuilder-download/imagebuilder.tar.zst
 
-          test -s imagebuilder.tar.zst
+          echo "下载文件大小："
+          du -h imagebuilder-download/imagebuilder.tar.zst
 
-          echo "开始解压 ImageBuilder..."
-
+          echo "开始解压..."
           tar --use-compress-program=unzstd \
-            -xf imagebuilder.tar.zst
+            -xf imagebuilder-download/imagebuilder.tar.zst \
+            -C imagebuilder-download
 
-          EXTRACTED_DIR=$(find . -maxdepth 1 \
+          EXTRACTED_DIR="$(find imagebuilder-download \
+            -mindepth 1 -maxdepth 1 \
             -type d \
             -name 'istoreos-imagebuilder-*' \
-            -print -quit)
+            -print -quit)"
 
           if [ -z "$EXTRACTED_DIR" ]; then
             echo "错误：没有找到解压后的 ImageBuilder 目录。"
+            find imagebuilder-download -maxdepth 2 -type f | head -50
             exit 1
           fi
 
           mv "$EXTRACTED_DIR" imagebuilder
 
-          echo "ImageBuilder 解压成功。"
+          if [ ! -f imagebuilder/Makefile ] || [ ! -f imagebuilder/.config ]; then
+            echo "错误：ImageBuilder 缺少 Makefile 或 .config。"
+            exit 1
+          fi
+
+          echo "ImageBuilder 解压成功："
           ls -lah imagebuilder
 
       - name: 🔄 复制并设置必备文件
@@ -221,18 +147,20 @@ jobs:
 
           cp arm64/iso_build24.sh imagebuilder/
           cp arm64/Makefile imagebuilder/
+          cp shell/prepare-packages.sh imagebuilder/
+          cp shell/custom-packages.sh imagebuilder/
 
-          if [ -f repositories.conf ]; then
-            cp repositories.conf imagebuilder/
-          elif [ -f arm64/repositories.conf ]; then
-            cp arm64/repositories.conf imagebuilder/
-          else
-            echo "错误：找不到 repositories.conf"
+          # 保留官方 24.10 ImageBuilder 自带的 repositories.conf。
+          # 不覆盖成 OpenWrt 24.10.8 地址，避免错误的 feeds/Kmod 地址。
+          if [ ! -f imagebuilder/repositories.conf ]; then
+            echo "错误：官方 ImageBuilder 中没有 repositories.conf。"
             exit 1
           fi
 
-          cp shell/prepare-packages.sh imagebuilder/
-          cp shell/custom-packages.sh imagebuilder/
+          # 修正第三方 IPK 收集深度：同时收集 extra-packages 根目录和一级子目录中的 IPK。
+          sed -i \
+            's/-mindepth 2 -maxdepth 2/-mindepth 1 -maxdepth 2/' \
+            imagebuilder/prepare-packages.sh
 
           if [ -d files/packages ]; then
             find files/packages -type f -name "*.ipk" \
@@ -240,7 +168,6 @@ jobs:
           fi
 
           mkdir -p imagebuilder/files/etc/uci-defaults
-          mkdir -p imagebuilder/files/etc/banner1
           mkdir -p imagebuilder/files/etc/opkg
 
           cp files/etc/uci-defaults/99-custom.sh \
@@ -255,19 +182,10 @@ jobs:
           fi
 
           if [ -d files/customfeeds ]; then
-            cp -r files/customfeeds/. \
-              imagebuilder/files/etc/opkg/
+            cp -r files/customfeeds/. imagebuilder/files/etc/opkg/
           fi
-
-          echo "检查自定义 feeds："
-          ls -lah imagebuilder/files/etc/opkg/
 
           cd imagebuilder
-
-          if [ ! -f .config ]; then
-            echo "错误：ImageBuilder 缺少 .config"
-            exit 1
-          fi
 
           sed -i \
             's/# CONFIG_TARGET_ROOTFS_TARGZ is not set/CONFIG_TARGET_ROOTFS_TARGZ=y/' \
@@ -281,90 +199,31 @@ jobs:
             's|CONFIG_TARGET_IMAGES_GZIP=.*|# CONFIG_TARGET_IMAGES_GZIP is not set|g' \
             .config
 
+          echo "官方软件源配置："
+          cat repositories.conf
+
           echo "ImageBuilder 文件准备完成。"
-
-      - name: ⚙️ 动态获取 Kmod 哈希并更新配置
-        shell: bash
-        working-directory: ./imagebuilder
-        run: |
-          set -euo pipefail
-
-          BUILD_VER="${{ env.VERSION }}"
-
-          BASE_URL="https://downloads.openwrt.org/releases/${BUILD_VER}/targets/armsr/armv8/kmods/"
-
-          echo "正在检查官方 Kmod 地址："
-          echo "$BASE_URL"
-
-          KMOD_HTML=$(curl -fsSL \
-            --retry 5 \
-            --retry-delay 3 \
-            "$BASE_URL")
-
-          KMOD_DIR=$(printf '%s\n' "$KMOD_HTML" |
-            grep -oE '[0-9.-]+-[a-f0-9]{32}' |
-            head -n 1 || true)
-
-          if [ -z "$KMOD_DIR" ]; then
-            echo "错误：无法获取 Kmod 哈希。"
-            exit 1
-          fi
-
-          FULL_KMOD_URL="${BASE_URL}${KMOD_DIR}"
-
-          echo "获取到 Kmod 地址："
-          echo "$FULL_KMOD_URL"
-
-          TARGET_CONF="repositories.conf"
-
-          if [ ! -f "$TARGET_CONF" ]; then
-            echo "错误：repositories.conf 不存在。"
-            exit 1
-          fi
-
-          sed -i \
-            "s|VERSION_PLACEHOLDER|${BUILD_VER}|g" \
-            "$TARGET_CONF"
-
-          sed -i \
-            "s|KMOD_PLACEHOLDER|${FULL_KMOD_URL}|g" \
-            "$TARGET_CONF"
-
-          if grep -q 'PLACEHOLDER' "$TARGET_CONF"; then
-            echo "错误：repositories.conf 仍然存在未替换占位符。"
-            exit 1
-          fi
-
-          echo "更新后的 repositories.conf："
-          cat "$TARGET_CONF"
-
-          echo "检查 Makefile 下载重试设置..."
-
-          if [ -f Makefile ]; then
-            sed -i \
-              's/wget /wget --tries=5 --timeout=20 --waitretry=3 /g' \
-              Makefile
-          fi
-
-          echo "Kmod 配置完成。"
 
       - name: 🧱 构建 iStoreOS Rootfs
         working-directory: ./imagebuilder
         shell: bash
+        env:
+          INCLUDE_DOCKER: ${{ inputs.include_docker }}
         run: |
           set -euo pipefail
 
           echo "开始构建 iStoreOS Rootfs..."
+          echo "iStoreOS 版本：${VERSION}"
+          echo "Docker：${INCLUDE_DOCKER}"
 
           bash ./iso_build24.sh
 
           echo "检查构建输出目录..."
-
           OUTPUT_DIR="bin/targets/armsr/armv8"
 
           if [ ! -d "$OUTPUT_DIR" ]; then
             echo "错误：没有生成目标目录。"
-            find bin -maxdepth 5 -type f || true
+            find bin -maxdepth 5 -type f 2>/dev/null || true
             exit 1
           fi
 
@@ -376,27 +235,21 @@ jobs:
           set -euo pipefail
 
           OUTPUT_DIR="imagebuilder/bin/targets/armsr/armv8"
-
           shopt -s nullglob
 
           ROOTFS_FILES=("$OUTPUT_DIR"/*generic-rootfs.tar.gz)
 
           if [ ${#ROOTFS_FILES[@]} -eq 0 ]; then
             echo "错误：没有找到 generic-rootfs.tar.gz。"
+            find imagebuilder/bin -maxdepth 6 -type f 2>/dev/null || true
             exit 1
           fi
 
           for FILE in "${ROOTFS_FILES[@]}"; do
-
-            OLD_NAME=$(basename "$FILE")
-
-            NEW_NAME="${OLD_NAME/-rootfs.tar.gz/-rootfs-Docker-${{ env.DOCKER }}.tar.gz}"
-
+            OLD_NAME="$(basename "$FILE")"
+            NEW_NAME="${OLD_NAME/-rootfs.tar.gz/-rootfs-Docker-${DOCKER}.tar.gz}"
             mv "$FILE" "$OUTPUT_DIR/$NEW_NAME"
-
-            echo "重命名完成："
             echo "$OLD_NAME -> $NEW_NAME"
-
           done
 
           echo "最终 Rootfs 文件："
@@ -411,7 +264,7 @@ jobs:
             iStoreOS ARM Rootfs
 
             版本：iStoreOS-ARM-${{ env.VERSION }}
-            ImageBuilder：${{ inputs.build_version }}
+            ImageBuilder：KoolCenter 官方 24.10 ARM64
             Docker：${{ env.DOCKER }}
 
             用户名：root
