@@ -320,8 +320,9 @@ runs-on: ubuntu-24.04
 
 permissions:
   contents: write
+           
+   https://github.com/${{ github.repository }}/releases/download/iStoreOS-ARM-${{ env.VERSION }}-${{ inputs.openwrt_rootfs }}/istoreos-armsr-armv8-generic-rootfs-Docker-${{ env.DOCKER }}.tar.gz
 
-steps:
 
   # =====================================
   # 1. 获取仓库
